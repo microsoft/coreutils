@@ -119,7 +119,6 @@ There are two shortcomings, however:
 
 Commands that exist upstream but aren't shipped here because they rely on POSIX-only concepts, would break existing Windows scripts, or simply aren't useful on Windows.
 
-* `dd`: Perhaps useful in the future.
 * `dircolors`, `shred`, `sync`, `uname`: Not particularly useful on Windows.
 * `chcon`, `chgrp`, `chmod`, `chown`, `chroot`, `groups`, `hostid`, `id`, `install`,
   `logname`, `mkfifo`, `mknod`, `nice`, `nohup`, `pinky`, `runcon`, `stdbuf`,
