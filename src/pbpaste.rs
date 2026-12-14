@@ -2,14 +2,11 @@
 
 use std::io::{self, Write as _};
 use std::ptr;
-use std::time::Duration;
 
 use clap::Command;
 use uucore::Args;
 use uucore::error::{FromIo as _, UResult};
-use windows_sys::Win32::System::DataExchange::{
-    CloseClipboard, GetClipboardData, IsClipboardFormatAvailable, OpenClipboard,
-};
+use windows_sys::Win32::System::DataExchange::{GetClipboardData, IsClipboardFormatAvailable};
 use windows_sys::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
 use windows_sys::Win32::System::Ole::CF_UNICODETEXT;
 
@@ -25,31 +22,12 @@ pub fn uumain<T: Args>(args: T) -> UResult<()> {
     uucore::clap_localization::handle_clap_result_with_exit_code(uu_app(), args, 2)?;
 
     // Release the clipboard before a slow pipe can block us.
-    let text = read_clipboard().map_err_context(|| "cannot read clipboard".to_string())?;
+    let text = crate::clipboard::with_clipboard(ptr::null_mut(), read_open_clipboard)
+        .map_err_context(|| "cannot read clipboard".to_string())?;
     let mut out = io::stdout().lock();
     out.write_all(text.as_bytes())?;
     out.flush()?;
     Ok(())
-}
-
-fn read_clipboard() -> io::Result<String> {
-    // Another application may briefly have the clipboard open.
-    let mut retries = 5;
-    // SAFETY: Reading does not require an owner window.
-    while unsafe { OpenClipboard(ptr::null_mut()) } == 0 {
-        if retries == 0 {
-            return Err(io::Error::last_os_error());
-        }
-        retries -= 1;
-        std::thread::sleep(Duration::from_millis(10));
-    }
-
-    let result = read_open_clipboard();
-    // SAFETY: This thread opened the clipboard and has released its data.
-    if unsafe { CloseClipboard() } == 0 && result.is_ok() {
-        return Err(io::Error::last_os_error());
-    }
-    result
 }
 
 fn read_open_clipboard() -> io::Result<String> {
