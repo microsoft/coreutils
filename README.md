@@ -102,6 +102,13 @@ Legend: ✅ ships and works · ⚠️ ships but conflicts with a built-in · �
 | **File permissions**  | Windows uses ACLs, not POSIX permission bits. Permission-based predicates (for example `find -perm`) may behave differently or be unavailable. |
 | **Symbolic links**    | Reading existing symbolic links works without elevation. Creating new symbolic links requires Developer Mode ([**Settings > System > Advanced**](https://learn.microsoft.com/windows/advanced-settings)) or an elevated terminal. |
 
+### Clipboard input
+
+Use `pbpaste` to read plain text from the Windows clipboard, for example
+`pbpaste | uniq`. It writes UTF-8, converts CRLF to LF and adds no final
+newline. If there is no text, it writes nothing. It leaves the clipboard
+unchanged. Rich text and named macOS pasteboards are unsupported.
+
 ### PowerShell Command Parsing
 
 The installer integrates itself with interactive PowerShell sessions via `PSReadLine`.
