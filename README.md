@@ -102,6 +102,17 @@ Legend: ✅ ships and works · ⚠️ ships but conflicts with a built-in · �
 | **File permissions**  | Windows uses ACLs, not POSIX permission bits. Permission-based predicates (for example `find -perm`) may behave differently or be unavailable. |
 | **Symbolic links**    | Reading existing symbolic links works without elevation. Creating new symbolic links requires Developer Mode ([**Settings > System > Advanced**](https://learn.microsoft.com/windows/advanced-settings)) or an elevated terminal. |
 
+### Keeping a PowerShell alias
+
+To keep `sort` as PowerShell's `Sort-Object` while using Coreutils explicitly, run
+`coreutils-manager disable --powershell-only sort` and open a new PowerShell session.
+The integration still handles argument quoting for `sort.exe` and `sort.cmd`.
+Use `coreutils-manager enable --powershell-only sort` to restore the bare name.
+
+This setting applies to all integrated profiles on the machine. It leaves the executable
+links in place and survives disabling and re-enabling the utility. For `ls`, opting out
+also turns off the interactive `la` shortcut.
+
 ### PowerShell Command Parsing
 
 The installer integrates itself with interactive PowerShell sessions via `PSReadLine`.
