@@ -130,7 +130,13 @@ function PSConsoleHostReadLine {
         $cmdElement = $cmd.CommandElements[0]
         $start = $cmdElement.Extent.StartOffset
         $end = $cmdElement.Extent.EndOffset
-        $replacement = "& '!!CMDDIR!!"
+        # An explicit & or . precedes the command name and survives the splice.
+        $replacement = if ($cmd.InvocationOperator -eq [System.Management.Automation.Language.TokenKind]::Unknown) {
+            "& '!!CMDDIR!!"
+        }
+        else {
+            "'!!CMDDIR!!"
+        }
 
         switch ($baseName) {
             'la' { $replacement += "ls.cmd' --color=auto -AFhl" }
