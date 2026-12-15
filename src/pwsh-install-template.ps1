@@ -112,6 +112,7 @@ function PSConsoleHostReadLine {
         $commands.Reverse()
     }
 
+    $lastEdit = $line.Length
     foreach ($cmd in $commands) {
         $name = $cmd.GetCommandName()
         if (!$name) {
@@ -124,6 +125,20 @@ function PSConsoleHostReadLine {
         }
         if (!$script:__COREUTILS__.Contains($baseName)) {
             continue
+        }
+
+        # Replacing a nested command shifts the enclosing argument's end offset.
+        # Only reparse when an earlier edit falls inside this command.
+        if ($cmd.Extent.EndOffset -gt $lastEdit) {
+            $offset = $cmd.Extent.StartOffset
+            $ast = [System.Management.Automation.Language.Parser]::ParseInput($line, [ref]$null, [ref]$null)
+            $cmd = $ast.Find({
+                param($n)
+                $n -is [System.Management.Automation.Language.CommandAst] -and $n.Extent.StartOffset -eq $offset
+            }, $true)
+            if (!$cmd) {
+                continue
+            }
         }
 
         # ls/la get colour + listing flags injected; la also rewrites to ls.
@@ -175,6 +190,8 @@ function PSConsoleHostReadLine {
             if (-not $merged -and
                 ($first -is [System.Management.Automation.Language.VariableExpressionAst] -or
                 $first -is [System.Management.Automation.Language.ExpandableStringExpressionAst] -or
+                $first -is [System.Management.Automation.Language.ParenExpressionAst] -or
+                $first -is [System.Management.Automation.Language.SubExpressionAst] -or
                 $first -is [System.Management.Automation.Language.MemberExpressionAst])) {
                 $rewrittenArgs += '(__coreutils_q ' + $source + ')'
                 $i++
@@ -188,6 +205,7 @@ function PSConsoleHostReadLine {
         }
         $rewrittenArgs += $line.Substring($argsStart, $argsEnd - $argsStart)
 
+        $lastEdit = $start
         $line = $line.Substring(0, $start) + $replacement + $rewrittenArgs + $line.Substring($argsEnd)
     }
 
