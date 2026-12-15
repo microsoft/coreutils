@@ -100,6 +100,7 @@ Legend: ✅ ships and works · ⚠️ ships but conflicts with a built-in · �
 | **No POSIX signals**  | Signals such as `SIGHUP`, `SIGPIPE`, and `SIGUSR` aren't available. `Ctrl+C` (`SIGINT`) works as expected. |
 | **Path separators**   | Both `/` and `\` are accepted. Some utilities produce `\`-separated output, which can affect downstream piping. |
 | **File permissions**  | Windows uses ACLs, not POSIX permission bits. Permission-based predicates (for example `find -perm`) may behave differently or be unavailable. |
+| **MSVC linker** | If a NativeAOT build reports “Platform linker not found”, run `where.exe link.exe` in the build environment. If Coreutils comes before MSVC, run `coreutils-manager disable link` and check the order again. To restore the Coreutils command, run `coreutils-manager enable link`. |
 | **Symbolic links**    | Reading existing symbolic links works without elevation. Creating new symbolic links requires Developer Mode ([**Settings > System > Advanced**](https://learn.microsoft.com/windows/advanced-settings)) or an elevated terminal. |
 
 ### PowerShell Command Parsing
