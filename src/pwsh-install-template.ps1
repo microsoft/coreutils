@@ -65,7 +65,11 @@ $script:__COREUTILS_CMD_DIR_TEST__ = 0
 # As per MSVCRT, any `\` before `"` must be doubled to escape them.
 function global:__coreutils_q {
     param($s)
-    '"' + (([string]$s) -replace '(\\*)"', '$1$1\"' -replace '(\\+)$', '$1$1') + '"'
+    # Keep array elements as separate native arguments, including paths with spaces.
+    if ($s -isnot [array]) { $s = ,$s }
+    foreach ($item in $s) {
+        '"' + (([string]$item) -replace '(\\*)"', '$1$1\"' -replace '(\\+)$', '$1$1') + '"'
+    }
 }
 
 # PSConsoleHostReadLine override that rewrites coreutils command names to their
