@@ -7,6 +7,7 @@
 
 mod manager;
 mod nthelpers;
+mod pbpaste;
 
 use std::borrow::Cow;
 use std::cmp;
