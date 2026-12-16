@@ -68,22 +68,17 @@ function global:__coreutils_q {
     '"' + (([string]$s) -replace '(\\*)"', '$1$1\"' -replace '(\\+)$', '$1$1') + '"'
 }
 
-# Preserve the existing, possibly customized, PSConsoleHostReadline. `PSVariable.Get` ensures
-# we preserve the original handler when the profile is sourced again (e.g. `. $PROFILE`).
-if (!$ExecutionContext.SessionState.PSVariable.Get('__COREUTILS_PREV_READLINE__')) {
+# Preserve the existing, possibly customized, PSConsoleHostReadLine.
+# When the profile is sourced again (e.g. `. $PROFILE`), we want to
+# pick up any new handler without accidentally saving our own wrapper.
+if (!$Function:PSConsoleHostReadLine -or
+    $Function:PSConsoleHostReadLine -ne $ExecutionContext.SessionState.PSVariable.GetValue('__COREUTILS_READLINE__')) {
     $script:__COREUTILS_PREV_READLINE__ = $Function:PSConsoleHostReadLine
-    # It's very untypical for PSConsoleHostReadLine to be $null, but better safe than sorry.
-    # This matches the function definition from the PSReadLine module.
-    if (!$script:__COREUTILS_PREV_READLINE__) {
-        $script:__COREUTILS_PREV_READLINE__ = {
-            [System.Diagnostics.DebuggerHidden()]
-            param()
-            $lastRunStatus = $?
-            Microsoft.PowerShell.Core\Set-StrictMode -Off
-            [Microsoft.PowerShell.PSConsoleReadLine]::ReadLine($host.Runspace, $ExecutionContext, $lastRunStatus)
-        }
-    }
 }
+
+# When the profile is reloaded, another hook may save our wrapper as its previous reader.
+# Track the recursion depth so the two hooks don't call each other indefinitely.
+$script:__COREUTILS_READLINE_DEPTH__ = 0
 
 # PSConsoleHostReadLine override that rewrites coreutils command names to their
 # .cmd equivalents after PSReadLine returns (history keeps the original).
@@ -98,9 +93,31 @@ function PSConsoleHostReadLine {
     [System.Diagnostics.DebuggerHidden()]
     param()
 
-    # Important: This must be the first call we make,
-    # since __COREUTILS_PREV_READLINE__ internally reads the value of $?.
-    $line = & $script:__COREUTILS_PREV_READLINE__
+    # We can't call Set-StrictMode here because it resets $? and the previous handler
+    # reads $? itself. Only the direct call to PSReadLine lets us pass $lastRunStatus.
+
+    try {
+        # Increment the recursion depth inside the if expression.
+        # A separate statement would reset $? before the reader sees it.
+        if (++$script:__COREUTILS_READLINE_DEPTH__ -eq 1 -and $script:__COREUTILS_PREV_READLINE__) {
+            $line = & $script:__COREUTILS_PREV_READLINE__
+        }
+        else {
+            $lastRunStatus = $?
+            Microsoft.PowerShell.Core\Set-StrictMode -Off
+            $line = [Microsoft.PowerShell.PSConsoleReadLine]::ReadLine($host.Runspace, $ExecutionContext, $lastRunStatus)
+
+            # Let the other hook see the original line.
+            # Only the outermost wrapper should rewrite it.
+            if ($script:__COREUTILS_READLINE_DEPTH__ -gt 1) {
+                return $line
+            }
+        }
+    }
+    finally {
+        $script:__COREUTILS_READLINE_DEPTH__--
+    }
+
     Microsoft.PowerShell.Core\Set-StrictMode -Off
 
     # If the line contains no coreutils name, we don't need to parse the AST at all.
@@ -211,4 +228,5 @@ function PSConsoleHostReadLine {
 
     return $line
 }
+$script:__COREUTILS_READLINE__ = $Function:PSConsoleHostReadLine
 # ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
