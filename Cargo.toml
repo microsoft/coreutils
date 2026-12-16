@@ -33,7 +33,6 @@ uucore = { path = "deps/coreutils/src/uucore", features = ["windows-cng"] }
 
 # coreutils feat_common_core
 # Removed:
-# * dd
 # * dir (conflicts with a DOS command)
 # * dircolors
 # * expand (conflicts with a DOS command)
@@ -58,6 +57,7 @@ cp = { package = "uu_cp", path = "deps/coreutils/src/uu/cp" }
 csplit = { package = "uu_csplit", path = "deps/coreutils/src/uu/csplit" }
 cut = { package = "uu_cut", path = "deps/coreutils/src/uu/cut" }
 date = { package = "uu_date", path = "deps/coreutils/src/uu/date" }
+dd = { package = "uu_dd", path = "deps/coreutils/src/uu/dd" }
 df = { package = "uu_df", path = "deps/coreutils/src/uu/df" }
 dirname = { package = "uu_dirname", path = "deps/coreutils/src/uu/dirname" }
 du = { package = "uu_du", path = "deps/coreutils/src/uu/du" }
