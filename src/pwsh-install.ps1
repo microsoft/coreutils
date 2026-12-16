@@ -55,17 +55,26 @@ function Get-EnabledCoreutilsAliases([string]$CmdDir) {
     }
     $disabled = [System.Collections.Generic.HashSet[string]]::new($disabled, [System.StringComparer]::OrdinalIgnoreCase)
 
+    # These utilities still get quoting fixes when invoked with an explicit suffix.
+    $explicitOnly = @()
+    if ($props = Get-ItemProperty -LiteralPath $CoreutilsRegPath -Name DisabledPowerShellAliases -ErrorAction Ignore) {
+        $explicitOnly = $props.DisabledPowerShellAliases
+    }
+
     $aliases = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
     foreach ($file in Get-ChildItem -LiteralPath $CmdDir -Filter '*.cmd' -File -ErrorAction Ignore) {
         $alias = [System.IO.Path]::GetFileNameWithoutExtension($file.Name)
-        if ($alias -and !$disabled.Contains($alias)) {
+        if (!$alias -or $alias -eq 'coreutils-manager' -or $disabled.Contains($alias)) {
+            continue
+        }
+        if ($alias -in $explicitOnly) {
+            [void]$aliases.Add("$alias.exe")
+            [void]$aliases.Add("$alias.cmd")
+        }
+        else {
             [void]$aliases.Add($alias)
         }
     }
-
-    # coreutils-manager is a hidden utility. Theoretically it should not be in the cmd
-    # directory at all (it's only exposed as coreutils-manager.exe), but just in case...
-    [void]$aliases.Remove('coreutils-manager')
 
     if ($aliases.Contains('ls')) {
         [void]$aliases.Add('la')

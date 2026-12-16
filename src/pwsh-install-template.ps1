@@ -7,7 +7,7 @@ $script:__COREUTILS__ = [System.Collections.Generic.HashSet[string]]::new(
     [System.StringComparer]::OrdinalIgnoreCase
 )
 $script:__COREUTILS_FAST_SKIP__ = [regex]::new(
-    '\b(?:' + ($script:__COREUTILS__ -join '|') + ')\b',
+    '\b(?:' + (($script:__COREUTILS__ -join '|').Replace('.', '\.')) + ')\b',
     [System.Text.RegularExpressions.RegexOptions]::Compiled -bor `
         [System.Text.RegularExpressions.RegexOptions]::IgnoreCase
 )
@@ -119,10 +119,12 @@ function PSConsoleHostReadLine {
         }
 
         $baseName = $name
-        if ($name.EndsWith('.exe') -or $name.EndsWith('.cmd')) {
+        if ($name.EndsWith('.exe', [StringComparison]::OrdinalIgnoreCase) -or
+            $name.EndsWith('.cmd', [StringComparison]::OrdinalIgnoreCase)) {
             $baseName = $name.Substring(0, $name.Length - 4)
         }
-        if (!$script:__COREUTILS__.Contains($baseName)) {
+        if (!$script:__COREUTILS__.Contains($name) -and
+            ($baseName.Contains('.') -or !$script:__COREUTILS__.Contains($baseName))) {
             continue
         }
 

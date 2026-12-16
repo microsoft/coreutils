@@ -32,6 +32,7 @@ use windows_sys::w;
 
 const REG_PATH: *const u16 = w!(r"SOFTWARE\Microsoft\coreutils");
 const REG_DISABLED_UTILITIES: *const u16 = w!("DisabledUtilities");
+const REG_DISABLED_POWERSHELL_ALIASES: *const u16 = w!("DisabledPowerShellAliases");
 
 #[uucore::main(no_signals)]
 pub fn uumain<T: Args>(args: T) -> UResult<()> {
@@ -46,7 +47,6 @@ pub fn uumain<T: Args>(args: T) -> UResult<()> {
     };
 
     let utilities = utility_names();
-    let mut disabled = read_disabled_utilities()?;
 
     match matches.subcommand() {
         Some((action @ ("enable" | "disable"), matches)) => {
@@ -56,7 +56,13 @@ pub fn uumain<T: Args>(args: T) -> UResult<()> {
                 .cloned()
                 .collect();
 
-            // Update the disabled set
+            let powershell_only = matches.get_flag("powershell-only");
+            let value = if powershell_only {
+                REG_DISABLED_POWERSHELL_ALIASES
+            } else {
+                REG_DISABLED_UTILITIES
+            };
+            let mut disabled = read_disabled_utilities(value)?;
             let remove = action == "enable";
             let mut unknown = Vec::new();
             for name in &requested {
@@ -81,14 +87,22 @@ pub fn uumain<T: Args>(args: T) -> UResult<()> {
                 return Ok(());
             }
 
-            write_disabled_utilities(&disabled)?;
-            sync_install("refresh", &utilities, &disabled)
+            write_disabled_utilities(value, &disabled)?;
+            let links = (!powershell_only).then_some(&disabled);
+            sync_install("refresh", &utilities, links)
         }
-        Some(("refresh", _)) => sync_install("", &utilities, &disabled),
+        Some(("refresh", _)) => {
+            let disabled = read_disabled_utilities(REG_DISABLED_UTILITIES)?;
+            sync_install("", &utilities, Some(&disabled))
+        }
         Some(("status", _)) => {
+            let disabled = read_disabled_utilities(REG_DISABLED_UTILITIES)?;
+            let aliases = read_disabled_utilities(REG_DISABLED_POWERSHELL_ALIASES)?;
             for utility_name in utilities {
                 let status = if disabled.contains(utility_name) {
                     "disabled"
+                } else if aliases.contains(utility_name) {
+                    "enabled (PowerShell alias disabled)"
                 } else {
                     "enabled"
                 };
@@ -101,6 +115,11 @@ pub fn uumain<T: Args>(args: T) -> UResult<()> {
 }
 
 pub fn uu_app() -> Command {
+    let powershell_only = Arg::new("powershell-only")
+        .long("powershell-only")
+        .action(clap::ArgAction::SetTrue)
+        .help("Change only the interactive PowerShell rewrite for bare command names");
+
     Command::new("coreutils-manager")
         .version(env!("CARGO_PKG_VERSION"))
         .about("Manage coreutils utilities and PowerShell profiles")
@@ -121,6 +140,7 @@ pub fn uu_app() -> Command {
         .subcommand_required(true)
         .subcommand(
             Command::new("enable")
+                .arg(powershell_only.clone())
                 .about("Enable one or more utilities")
                 .arg(
                     Arg::new("utilities")
@@ -133,6 +153,7 @@ pub fn uu_app() -> Command {
         )
         .subcommand(
             Command::new("disable")
+                .arg(powershell_only)
                 .about("Disable one or more utilities")
                 .arg(
                     Arg::new("utilities")
@@ -198,12 +219,12 @@ fn ensure_elevated(
                 "administrator privileges are required".to_string(),
             ));
         }
-        elevate(action, utilities)?;
+        elevate(action, utilities, matches.get_flag("powershell-only"))?;
         Ok(false)
     }
 }
 
-fn elevate(action: &str, utilities: &BTreeSet<String>) -> UResult<()> {
+fn elevate(action: &str, utilities: &BTreeSet<String>, powershell_only: bool) -> UResult<()> {
     let (pipe_path, pipe) = NamedPipe::with_random_pipe_path("coreutils-manager")?;
     let exe = std::env::current_exe()?;
 
@@ -216,6 +237,9 @@ fn elevate(action: &str, utilities: &BTreeSet<String>) -> UResult<()> {
     }
     _ = write!(command_line, "{action} --no-elevate --stdout-pipe ");
     command_line.push(pipe_path);
+    if powershell_only {
+        command_line.push(" --powershell-only");
+    }
     for name in utilities {
         _ = write!(command_line, " {name}");
     }
@@ -243,15 +267,15 @@ fn elevate(action: &str, utilities: &BTreeSet<String>) -> UResult<()> {
 fn sync_install(
     pwsh_install_action: &str,
     utility_names: &BTreeSet<&str>,
-    disabled: &BTreeSet<String>,
+    disabled: Option<&BTreeSet<String>>,
 ) -> UResult<()> {
     let app_dir = app_dir()?;
     let bin_dir = app_dir.join("bin");
     let cmd_dir = app_dir.join("cmd");
     let coreutils_exe = app_dir.join("coreutils.exe");
 
-    // Synchronize hardlinks
-    {
+    // PowerShell-only changes leave all executable links in place.
+    if let Some(disabled) = disabled {
         sync_hardlinks(utility_names, disabled, &coreutils_exe, &bin_dir, "exe")?;
         sync_hardlinks(utility_names, disabled, &coreutils_exe, &cmd_dir, "cmd")?;
         sync_hardlink(
@@ -367,19 +391,15 @@ fn sync_hardlink(
     Ok(())
 }
 
-fn read_disabled_utilities() -> UResult<BTreeSet<String>> {
-    OwnedHKEY::get_multi_sz_value(
-        Registry::HKEY_LOCAL_MACHINE,
-        REG_PATH,
-        REG_DISABLED_UTILITIES,
-    )
-    .map(|data| parse_multi_sz(&data))
+fn read_disabled_utilities(value: *const u16) -> UResult<BTreeSet<String>> {
+    OwnedHKEY::get_multi_sz_value(Registry::HKEY_LOCAL_MACHINE, REG_PATH, value)
+        .map(|data| parse_multi_sz(&data))
 }
 
-fn write_disabled_utilities(disabled: &BTreeSet<String>) -> UResult<()> {
+fn write_disabled_utilities(value: *const u16, disabled: &BTreeSet<String>) -> UResult<()> {
     let key = OwnedHKEY::create_key(Registry::HKEY_LOCAL_MACHINE, REG_PATH)?;
     if disabled.is_empty() {
-        let ret = unsafe { Registry::RegDeleteValueW(key.get(), REG_DISABLED_UTILITIES) };
+        let ret = unsafe { Registry::RegDeleteValueW(key.get(), value) };
         if ret != 0 && ret != Foundation::ERROR_FILE_NOT_FOUND {
             return Err(last_os_error(
                 "failed to clear disabled aliases from registry",
@@ -391,7 +411,7 @@ fn write_disabled_utilities(disabled: &BTreeSet<String>) -> UResult<()> {
         reg_check_result("failed to write disabled aliases to registry", unsafe {
             Registry::RegSetValueExW(
                 key.get(),
-                REG_DISABLED_UTILITIES,
+                value,
                 0,
                 Registry::REG_MULTI_SZ,
                 data.as_ptr().cast(),
