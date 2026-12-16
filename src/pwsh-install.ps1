@@ -109,7 +109,8 @@ function Update-PowerShellProfile([string]$Path, [bool] $Install, [bool] $UseBom
     if ($markerCount -ne 0 -and $markerCount -ne 2) {
         throw "Invalid coreutils section markers in PowerShell profile: $Path"
     }
-    if ($RefreshOnly -and $markerCount -eq 0) {
+    # Cleanup and refresh also visit profiles that never opted in.
+    if ($markerCount -eq 0 -and (!$Install -or $RefreshOnly)) {
         return $true
     }
 
