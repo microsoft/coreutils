@@ -98,7 +98,7 @@ Legend: ✅ ships and works · ⚠️ ships but conflicts with a built-in · �
 | **CRLF line endings** | Windows text files often use CRLF (`\r\n`). Most utilities handle this transparently, but byte-oriented behavior can still observe the `\r`; for example, `uniq` may treat the final line as different from a preceding duplicate if the input uses CRLF and the final line has no trailing newline. |
 | **No `/dev/null`**    | Use `NUL` instead, for example `find . -name "*.log" > NUL` |
 | **No POSIX signals**  | Signals such as `SIGHUP`, `SIGPIPE`, and `SIGUSR` aren't available. `Ctrl+C` (`SIGINT`) works as expected. |
-| **Path separators**   | Both `/` and `\` are accepted. Some utilities produce `\`-separated output, which can affect downstream piping. |
+| **Path separators**   | Both `/` and `\` are accepted. Default `xargs` parsing treats `\` as an escape and splits on whitespace. To preserve Windows paths, use <code>coreutils.exe find . -type f -print0 &#124; coreutils.exe xargs -0 -n 1</code>. |
 | **File permissions**  | Windows uses ACLs, not POSIX permission bits. Permission-based predicates (for example `find -perm`) may behave differently or be unavailable. |
 | **Symbolic links**    | Reading existing symbolic links works without elevation. Creating new symbolic links requires Developer Mode ([**Settings > System > Advanced**](https://learn.microsoft.com/windows/advanced-settings)) or an elevated terminal. |
 
