@@ -5,8 +5,11 @@
 // Microsoft-authored changes, which Microsoft makes available to uutils
 // under the uutils MIT License for upstream incorporation. See NOTICE.md.
 
+mod clipboard;
 mod manager;
 mod nthelpers;
+mod pbcopy;
+mod pbpaste;
 
 use std::borrow::Cow;
 use std::cmp;

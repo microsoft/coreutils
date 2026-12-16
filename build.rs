@@ -66,6 +66,12 @@ fn generate_uutils_map() {
         "(manager::uumain, manager::uu_app)".into(),
     ));
 
+    entries.push(("pbcopy".into(), "(pbcopy::uumain, pbcopy::uu_app)".into()));
+    entries.push((
+        "pbpaste".into(),
+        "(pbpaste::uumain, pbpaste::uu_app)".into(),
+    ));
+
     entries.sort();
 
     let mut phf_map = phf_codegen::OrderedMap::new();
