@@ -21,6 +21,7 @@ The bulk of the implementation lives in `deps/`:
   providing `find` and `xargs`.
 * `deps/grep`: fork of [uutils/grep](https://github.com/uutils/grep),
   providing `grep`, `egrep`, and `fgrep`.
+* `deps/sed`: [uutils/sed](https://github.com/uutils/sed), providing `sed`.
 
 When changing a utility's behavior, prefer landing the change in the relevant
 upstream project first and then updating the submodule here. Windows-specific

@@ -7,3 +7,6 @@
 [submodule "deps/grep"]
 	path = deps/grep
 	url = https://github.com/uutils/grep.git
+[submodule "deps/sed"]
+	path = deps/sed
+	url = https://github.com/uutils/sed.git

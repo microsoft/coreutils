@@ -32,6 +32,8 @@ fn generate_uutils_map() {
 
         if package == "findutils" {
             has_findutils = true;
+        } else if package == "sed" {
+            entries.push(("sed".into(), "(sed::sed::uumain, sed::sed::uu_app)".into()));
         } else if package == "uu_sort" {
             has_sort = true;
         } else if let Some(util) = package.strip_prefix("uu_") {
